@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playlist Scraper</title>
+<style>
+  :root { --bg:#0f0f12; --card:#1a1a20; --line:#2b2b33; --text:#ececf1; --muted:#9a9aa6; --accent:#ff3b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 18px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+  textarea { width: 100%; min-height: 96px; background: #111116; color: var(--text); border: 1px solid var(--line);
+             border-radius: 8px; padding: 10px; font: inherit; resize: vertical; }
+  label { color: var(--muted); font-size: 13px; }
+  .row { display:flex; flex-wrap:wrap; gap: 16px; align-items:center; margin-top: 12px; }
+  .row label { color: var(--text); font-size: 14px; display:flex; gap:6px; align-items:center; }
+  button, a.btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 18px;
+                  font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; display:inline-block; }
+  a.btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 500; padding: 7px 12px; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { color: var(--muted); margin-top: 12px; min-height: 1.5em; }
+  .song { display:flex; gap: 12px; align-items:center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .song:first-child { border-top: 0; }
+  .song img, .song .ph { width: 44px; height: 44px; border-radius: 6px; flex: none; object-fit: cover; background:#2b2b33; }
+  .song .meta { flex: 1; min-width: 0; }
+  .song .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .song .a { color: var(--muted); font-size: 13px; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-right: 4px; }
+  .links a { color: var(--muted); font-size: 12px; margin-left: 8px; text-decoration: none; }
+  .links a:hover { color: var(--text); }
+  .err { color: #ff8a8a; font-size: 13px; white-space: pre-wrap; }
+  .exports { display:flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎵 Playlist Scraper</h1>
+  <p class="sub">Paste TikTok or Instagram Reels links and get every song in them.</p>
+
+  <form id="f" class="card">
+    <label for="urls">Video links (one per line)</label>
+    <textarea id="urls" name="urls" placeholder="https://www.tiktok.com/@someone/video/7312345678901234567&#10;https://www.instagram.com/reel/C1abcDEFghi/"></textarea>
+    <div class="row">
+      <label style="color:var(--muted)">or upload videos: <input type="file" name="files" accept="video/*" multiple></label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" name="audio" checked> Recognize audio (Shazam)</label>
+      <label><input type="checkbox" name="ocr" checked> Read on-screen text</label>
+      <label><input type="checkbox" name="caption" checked> Parse caption</label>
+    </div>
+    <div class="row"><button id="go" type="submit">Find songs</button></div>
+    <div id="status"></div>
+  </form>
+
+  <div id="out"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+$("#f").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("#go").disabled = true; $("#out").innerHTML = ""; $("#status").textContent = "Starting…";
+  const r = await fetch("/api/scrape", { method: "POST", body: new FormData(e.target) });
+  const j = await r.json();
+  if (!r.ok) { $("#status").textContent = j.error; $("#go").disabled = false; return; }
+  poll(j.job);
+});
+
+async function poll(id) {
+  const j = await (await fetch(`/api/job/${id}`)).json();
+  $("#status").textContent = j.done ? `Found ${j.songs.length} song${j.songs.length === 1 ? "" : "s"}.` : j.status + "…";
+  render(id, j);
+  if (!j.done) setTimeout(() => poll(id), 1200); else $("#go").disabled = false;
+}
+
+function render(id, j) {
+  const errs = j.videos.flatMap(v => (v.errors || []).map(e => `${v.url || v.title || "video"}: ${e}`));
+  let html = "";
+  if (j.done && j.songs.length) {
+    html += `<div class="card"><div class="exports">
+      <a class="btn ghost" href="/api/job/${id}/export.csv">Download CSV</a>
+      <a class="btn ghost" href="/api/job/${id}/export.txt">Download text list</a>
+      <a class="btn ghost" href="#" id="copy">Copy list</a></div>
+      <div class="hint">Tip: paste the text list into TuneMyMusic or Soundiiz to turn it into a Spotify / Apple Music playlist in one go.</div></div>`;
+  }
+  if (j.songs.length) {
+    html += `<div class="card">` + j.songs.map(s => `
+      <div class="song">
+        ${s.cover ? `<img src="${esc(s.cover)}" alt="">` : `<div class="ph"></div>`}
+        <div class="meta">
+          <div class="t">${esc(s.title)}</div>
+          <div class="a">${esc(s.artist || "Unknown artist")}
+            ${s.time !== undefined && s.time !== "" ? ` · ${esc(s.time)}s` : ""}</div>
+          <div>${s.sources.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
+        </div>
+        <div class="links">
+          <a href="${esc(s.links.spotify)}" target="_blank" rel="noopener">Spotify</a>
+          <a href="${esc(s.links.youtube_music)}" target="_blank" rel="noopener">YT Music</a>
+          <a href="${esc(s.links.apple_music)}" target="_blank" rel="noopener">Apple</a>
+        </div>
+      </div>`).join("") + `</div>`;
+  }
+  if (errs.length) html += `<div class="card err">${esc(errs.join("\n\n"))}</div>`;
+  $("#out").innerHTML = html;
+  const c = $("#copy");
+  if (c) c.onclick = ev => {
+    ev.preventDefault();
+    navigator.clipboard.writeText(j.songs.map(s => s.artist ? `${s.artist} - ${s.title}` : s.title).join("\n"));
+    c.textContent = "Copied!";
+  };
+}
+</script>
+</body>
+</html>
