@@ -19,6 +19,7 @@ def fetch_video(url: str, workdir: Path, cookies_file: str | None = None) -> dic
         "outtmpl": str(workdir / "video.%(ext)s"),
         "format": "best[ext=mp4]/best",
         "quiet": True,
+        "noprogress": True,
         "no_warnings": True,
         "noplaylist": True,
         "writeinfojson": False,

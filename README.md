@@ -11,12 +11,16 @@ It uses four sources and merges the results, removing duplicates:
 
 | Source | What it catches |
 |---|---|
-| **Audio (Shazam)** | Slides a 12-second window across the soundtrack and identifies each chunk, so it catches every song in a montage, not just the first. Usually the most reliable source. |
-| **On-screen text (OCR)** | "Songs for a late night drive: 1. Midnight City - M83 …" overlays. Samples 1 frame per second and keeps lines that look like `Song - Artist` or `Song by Artist`. |
+| **Audio (Shazam)** | Identifies the songs in the soundtrack, 10 seconds at a time, so it catches every song in a montage, not just the first. Usually the most reliable source. |
+| **On-screen text (OCR)** | Song lists written on the video: "1. Bye bye bye", "Midnight City - M83", with or without artists. |
 | **Caption** | Song lists in the post description (numbered lists, `-`/`–`/`by` separators). Hashtags, mentions, links and emoji are stripped. |
-| **Post metadata** | The "sound" TikTok attaches to the video (skipped when it's just "original sound"). |
+| **Post metadata** | The "sound" TikTok attaches to the video, if it's a real song. |
 
 Each song is tagged with the source(s) that found it. A song found by more than one source is more likely to be right.
+
+**Catalog check.** Text from the screen and caption is looked up in Apple's free iTunes catalog. That fixes OCR misspellings ("Vis Jackson" → *Ms. Jackson*), adds the artist when the video only shows titles, prefers the original recording over covers, karaoke and remixes, and drops readings that aren't songs at all. When most of the songs come from one year (for example "songs turning 25 this year"), that year is used to pick the right version of a common title. A clear "Song - Artist" line that isn't in the catalog is kept, marked **unverified**.
+
+**About speed.** Shazam's free service only accepts a request every so often and refuses the rest. To work around that, the app checks a sample of the audio first and only fills in the parts where the song seems to change. If Shazam keeps refusing for more than about 2½ minutes, the app stops and tells you how much of the audio it got through; on-screen text usually covers the rest. Running several videos back to back uses up Shazam's allowance faster.
 
 ## Setup
 
@@ -89,8 +93,8 @@ pip install -U yt-dlp
 ## Caveats
 
 - Audio recognition uses an unofficial Shazam client (`shazamio`). It works well, but it isn't a supported API and could break or rate-limit.
-- With `Song - Artist` text, there's no way to tell which side is the song. The app assumes `Song - Artist`, the usual playlist-post format. The search links work either way.
-- OCR works best on clear overlay text. Fancy fonts or text that moves quickly can be missed or misread.
+- OCR works best on clear overlay text. Fancy fonts, handwriting, or text that's only on screen for a moment can be missed.
+- If the catalog check can't be reached, text results are shown unchecked and may contain misreadings. The app says so when that happens.
 - Use it for your own music discovery, and respect the platforms' terms and creators' content.
 
 ## Project layout
@@ -101,8 +105,9 @@ cli.py                  command-line interface
 templates/index.html    the page
 songscraper/
   fetch.py              yt-dlp download + post metadata
-  audio.py              Shazam recognition over sliding windows
-  ocr.py                frame sampling + Tesseract, fuzzy de-noising
+  audio.py              Shazam recognition, coarse-to-fine, rate-limit aware
+  ocr.py                frame sampling + Tesseract, voting and junk filtering
+  verify.py             iTunes catalog check: fix spellings, add artists, drop non-songs
   textparse.py          "Song - Artist" line parser
   pipeline.py           runs everything, merges/dedupes, exports
 ```

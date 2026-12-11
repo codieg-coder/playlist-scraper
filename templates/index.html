@@ -29,6 +29,7 @@
   .song .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .song .a { color: var(--muted); font-size: 13px; }
   .tag { font-size: 11px; padding: 1px 6px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-right: 4px; }
+  .tag.warn { color: #f2c46d; border-color: #6b5a2e; }
   .links a { color: var(--muted); font-size: 12px; margin-left: 8px; text-decoration: none; }
   .links a:hover { color: var(--text); }
   .err { color: #ff8a8a; font-size: 13px; white-space: pre-wrap; }
@@ -96,7 +97,8 @@ function render(id, j) {
           <div class="t">${esc(s.title)}</div>
           <div class="a">${esc(s.artist || "Unknown artist")}
             ${s.time !== undefined && s.time !== "" ? ` · ${esc(s.time)}s` : ""}</div>
-          <div>${s.sources.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
+          <div>${s.sources.map(x => `<span class="tag">${esc(x)}</span>`).join("")}${s.verified === false
+            ? `<span class="tag warn" title="Couldn't confirm this in the music catalog; it may be misspelled">unverified</span>` : ""}</div>
         </div>
         <div class="links">
           <a href="${esc(s.links.spotify)}" target="_blank" rel="noopener">Spotify</a>
