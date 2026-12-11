@@ -32,7 +32,14 @@ Ubuntu/Debian:
 sudo apt install ffmpeg tesseract-ocr
 ```
 
-Windows: install ffmpeg and [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) and make sure both are on your PATH.
+Windows (PowerShell). After this, close and reopen PowerShell:
+```powershell
+winget install -e --id Python.Python.3.12
+winget install -e --id Git.Git
+winget install -e --id Gyan.FFmpeg
+winget install -e --id UB-Mannheim.TesseractOCR
+```
+The app finds Tesseract in its default install folder, so you don't need to add it to PATH.
 
 Then:
 ```bash
@@ -40,6 +47,13 @@ cd playlist-scraper
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+```
+
+On Windows, use `py` and call the venv's Python directly (this avoids PowerShell's script-blocking policy):
+```powershell
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python app.py
 ```
 
 ## Use it

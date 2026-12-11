@@ -1,6 +1,8 @@
 """Read song lists that are written on screen in the video."""
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 import tempfile
 from collections import Counter
@@ -11,6 +13,15 @@ import pytesseract
 from PIL import Image, ImageOps
 
 from .textparse import clean_line, parse_song_line
+
+# The Windows Tesseract installer doesn't add itself to PATH; look in its usual folders.
+if os.name == "nt" and not shutil.which("tesseract"):
+    for _p in (r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+               r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+               os.path.expandvars(r"%LOCALAPPDATA%\Programs\Tesseract-OCR\tesseract.exe")):
+        if os.path.exists(_p):
+            pytesseract.pytesseract.tesseract_cmd = _p
+            break
 
 
 def extract_frames(video: Path, outdir: Path, fps: float = 1.0, max_frames: int = 180) -> list[Path]:

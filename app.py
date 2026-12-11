@@ -1,6 +1,7 @@
 """Web UI: paste TikTok / Reels links (or upload videos), get a playlist back."""
 from __future__ import annotations
 
+import os
 import tempfile
 import threading
 import uuid
@@ -57,7 +58,9 @@ def api_scrape():
     for f in request.files.getlist("files"):
         if not f.filename:
             continue
-        tmp = Path(tempfile.mkstemp(suffix=Path(f.filename).suffix or ".mp4")[1])
+        fd, name = tempfile.mkstemp(suffix=Path(f.filename).suffix or ".mp4")
+        os.close(fd)  # Windows can't delete a file that's still open
+        tmp = Path(name)
         f.save(tmp)
         items.append({"path": str(tmp), "name": f.filename})
     if not items:
@@ -94,5 +97,4 @@ def api_export(job_id, fmt):
 
 
 if __name__ == "__main__":
-    import os
     app.run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)), debug=False)
